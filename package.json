@@ -1,0 +1,44 @@
+{
+  "name": "ryt",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Download video or audio with yt-dlp, by answering a few questions.",
+  "license": "MIT",
+  "author": "Raaqim (https://raaqim.org)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raaqimorg/ryt.git"
+  },
+  "bugs": {
+    "url": "https://github.com/raaqimorg/ryt/issues"
+  },
+  "type": "module",
+  "bin": {
+    "ryt": "dist/ryt"
+  },
+  "scripts": {
+    "build": "bun build src/main.ts --compile --outfile dist/ryt",
+    "install-local": "bun run build && mkdir -p ~/.local/bin && cp dist/ryt ~/.local/bin/ryt",
+    "check": "tsc --noEmit",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "vitest run",
+    "ci": "bun run format:check && bun run lint && bun run check && bun run test && bun run build"
+  },
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "bun": ">=1.4"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
