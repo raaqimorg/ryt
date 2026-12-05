@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { PROGRESS_TEMPLATE } from './progress.ts';
+import { PROGRESS_TEMPLATE, SAVED_TEMPLATE } from './progress.ts';
 import type { DownloadRequest, Media } from './request.ts';
 
 const SINGLE_TEMPLATE = '%(title)s.%(ext)s';
@@ -28,6 +28,9 @@ export function buildYtDlpArgs(request: DownloadRequest): string[] {
     '--newline',
     '--progress-template',
     PROGRESS_TEMPLATE,
+    '--print',
+    SAVED_TEMPLATE,
+    '--no-simulate',
     request.playlist ? '--yes-playlist' : '--no-playlist',
     '-o',
     join(outputFolder(request), template),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROGRESS_TEMPLATE } from './progress.ts';
+import { PROGRESS_TEMPLATE, SAVED_TEMPLATE } from './progress.ts';
 import { buildYtDlpArgs, outputFolder } from './ytdlp-args.ts';
 
 const base = { url: 'https://youtu.be/x', playlist: false, baseDir: '/d' };
@@ -40,6 +40,13 @@ describe('buildYtDlpArgs', () => {
     const args = buildYtDlpArgs({ ...base, media: { kind: 'audio' } });
     expect(args).toEqual(expect.arrayContaining(['--quiet', '--progress', '--newline']));
     expect(args[args.indexOf('--progress-template') + 1]).toBe(PROGRESS_TEMPLATE);
+  });
+
+  it('prints the path of every saved file and still downloads', () => {
+    const args = buildYtDlpArgs({ ...base, media: { kind: 'audio' } });
+    expect(args[args.indexOf('--print') + 1]).toBe(SAVED_TEMPLATE);
+    expect(SAVED_TEMPLATE).toBe('after_move:ryt-saved %(filepath)s');
+    expect(args).toContain('--no-simulate');
   });
 
   it('ends with -- and the URL, so a URL is never read as an option', () => {

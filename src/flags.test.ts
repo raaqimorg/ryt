@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFlags, requestFromFlags } from './flags.ts';
+import { HELP_TEXT, parseFlags, requestFromFlags } from './flags.ts';
 
 const flags = (argv: string[]) => {
   const result = parseFlags(argv);
@@ -48,6 +48,12 @@ describe('parseFlags', () => {
 
   it('rejects an unknown flag', () => {
     expect(error(['--bogus'])).toMatch(/bogus/u);
+  });
+});
+
+describe('HELP_TEXT', () => {
+  it('says a playlist URL needs --playlist', () => {
+    expect(HELP_TEXT).toContain('A playlist URL needs --playlist');
   });
 });
 

@@ -43,3 +43,11 @@ export function formatProgress(progress: Progress): string {
       : `Item ${String(progress.item)} of ${String(progress.itemCount)}`;
   return `${position} · ${percent ?? 'downloading'}`;
 }
+
+const SAVED_PREFIX = 'ryt-saved ';
+
+export const SAVED_TEMPLATE = `after_move:${SAVED_PREFIX}%(filepath)s`;
+
+export function parseSavedLine(line: string): string | null {
+  return line.startsWith(SAVED_PREFIX) ? line.slice(SAVED_PREFIX.length) : null;
+}

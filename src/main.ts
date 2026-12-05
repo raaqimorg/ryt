@@ -2,7 +2,8 @@ import { cancel, intro, log, outro, spinner } from '@clack/prompts';
 import { homedir } from 'node:os';
 import packageJson from '../package.json' with { type: 'json' };
 import { HELP_TEXT, parseFlags, requestFromFlags, type Flags } from './flags.ts';
-import { formatProgress, parseProgressLine } from './progress.ts';
+import { downloadOutcome } from './outcome.ts';
+import { formatProgress, parseProgressLine, parseSavedLine } from './progress.ts';
 import { askAnother, askRequest } from './questions.ts';
 import type { DownloadRequest } from './request.ts';
 import { EXIT_CANCELLED, abortOnExit, runYtDlp } from './run-ytdlp.ts';
@@ -20,6 +21,7 @@ async function download(request: DownloadRequest): Promise<boolean> {
     },
   });
   const stopWatchingExit = abortOnExit(controller);
+  const savedPaths: string[] = [];
   status.start('Starting');
   const result = await runYtDlp(
     ['yt-dlp', ...buildYtDlpArgs(request)],
@@ -28,6 +30,10 @@ async function download(request: DownloadRequest): Promise<boolean> {
       if (progress !== null) {
         status.message(formatProgress(progress));
       }
+      const savedPath = parseSavedLine(line);
+      if (savedPath !== null) {
+        savedPaths.push(savedPath);
+      }
     },
     controller.signal
   );
@@ -35,11 +41,12 @@ async function download(request: DownloadRequest): Promise<boolean> {
   if (result.aborted) {
     process.exit(EXIT_CANCELLED);
   }
-  if (result.exitCode === 0) {
-    status.stop(`Saved to ${outputFolder(request)}`);
+  const outcome = downloadOutcome(result.exitCode, savedPaths, outputFolder(request));
+  if (outcome.ok) {
+    status.stop(outcome.text);
     return true;
   }
-  status.error('Download failed');
+  status.error(outcome.text);
   log.error(
     result.stderrTail.length > 0
       ? result.stderrTail.join('\n')

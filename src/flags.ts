@@ -22,6 +22,9 @@ Flags:
   --out <dir>         save under <dir> instead of ~/Documents/ryt
   -h, --help          show this help
   -v, --version       show the version
+
+A playlist URL needs --playlist. Without it, a URL with both a video and a
+playlist gets just the video.
 `;
 
 export type Flags = {

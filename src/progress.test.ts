@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatProgress, parseProgressLine } from './progress.ts';
+import { formatProgress, parseProgressLine, parseSavedLine } from './progress.ts';
 
 describe('parseProgressLine', () => {
   it('ignores other lines', () => {
@@ -41,5 +41,17 @@ describe('formatProgress', () => {
     [{ percent: null, item: null, itemCount: null }, 'Downloading'],
   ])('formats %o as %s', (progress, text) => {
     expect(formatProgress(progress)).toBe(text);
+  });
+});
+
+describe('parseSavedLine', () => {
+  it('reads the path of a saved file, spaces and all', () => {
+    expect(parseSavedLine('ryt-saved /d/single-videos/Big Buck Bunny.mp3')).toBe(
+      '/d/single-videos/Big Buck Bunny.mp3'
+    );
+  });
+
+  it('ignores other lines', () => {
+    expect(parseSavedLine('ryt-progress 1 2 NA NA')).toBeNull();
   });
 });
