@@ -1,8 +1,11 @@
 import { spawn } from 'node:child_process';
+import type { EventEmitter } from 'node:events';
 import { createInterface } from 'node:readline';
 
 const STDERR_TAIL_LINES = 10;
 const COMMAND_NOT_FOUND = 127;
+
+export const EXIT_CANCELLED = 130;
 
 export type RunResult = { exitCode: number; stderrTail: string[]; aborted: boolean };
 
@@ -51,4 +54,22 @@ export function runYtDlp(
       finish({ exitCode: code ?? 1, stderrTail, aborted: signal.aborted });
     });
   });
+}
+
+/**
+ * clack's spinner reads Ctrl+C as a keypress and calls process.exit(0) itself,
+ * so the spinner's onCancel never runs. Stop yt-dlp on the way out instead.
+ */
+export function abortOnExit(
+  controller: AbortController,
+  events: Pick<EventEmitter, 'on' | 'off'> = process
+): () => void {
+  const onExit = () => {
+    controller.abort();
+    process.exitCode = EXIT_CANCELLED;
+  };
+  events.on('exit', onExit);
+  return () => {
+    events.off('exit', onExit);
+  };
 }

@@ -1,5 +1,6 @@
+import { EventEmitter } from 'node:events';
 import { expect, it } from 'vitest';
-import { runYtDlp } from './run-ytdlp.ts';
+import { abortOnExit, runYtDlp } from './run-ytdlp.ts';
 
 const run = async (script: string, signal = new AbortController().signal) => {
   const lines: string[] = [];
@@ -49,4 +50,27 @@ it('reports a missing command', async () => {
   const result = await runYtDlp(['ryt-no-such-command'], () => {}, new AbortController().signal);
   expect(result.exitCode).toBe(127);
   expect(result.stderrTail.join(' ')).toMatch(/ENOENT/u);
+});
+
+it('stops the command and exits 130 when the process exits mid-download', () => {
+  const events = new EventEmitter();
+  const controller = new AbortController();
+  abortOnExit(controller, events);
+  events.emit('exit', 0);
+  try {
+    expect(controller.signal.aborted).toBe(true);
+    expect(process.exitCode).toBe(130);
+  } finally {
+    process.exitCode = undefined;
+  }
+});
+
+it('leaves the exit alone once the download is over', () => {
+  const events = new EventEmitter();
+  const controller = new AbortController();
+  const stop = abortOnExit(controller, events);
+  stop();
+  events.emit('exit', 0);
+  expect(controller.signal.aborted).toBe(false);
+  expect(events.listenerCount('exit')).toBe(0);
 });
