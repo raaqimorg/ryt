@@ -1,57 +1,72 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, it } from '@effect/vitest';
+import { Option } from 'effect';
 import { formatProgress, parseProgressLine, parseSavedLine } from './progress.ts';
+
+const progress = (percent: number | null, item: number | null, itemCount: number | null) => ({
+  percent: Option.fromNullOr(percent),
+  item: Option.fromNullOr(item),
+  itemCount: Option.fromNullOr(itemCount),
+});
 
 describe('parseProgressLine', () => {
   it('ignores other lines', () => {
-    expect(parseProgressLine('[youtube] Extracting URL')).toBeNull();
+    assert.deepStrictEqual(parseProgressLine('[youtube] Extracting URL'), Option.none());
   });
 
   it('parses a single video', () => {
-    expect(parseProgressLine('ryt-progress 512 1024 NA NA')).toEqual({
-      percent: 50,
-      item: null,
-      itemCount: null,
-    });
+    assert.deepStrictEqual(
+      parseProgressLine('ryt-progress 512 1024 NA NA'),
+      Option.some(progress(50, null, null))
+    );
   });
 
   it('parses floats and playlist position', () => {
-    expect(parseProgressLine('ryt-progress 1000.0 3000.5 3 12')).toEqual({
-      percent: 33,
-      item: 3,
-      itemCount: 12,
-    });
+    assert.deepStrictEqual(
+      parseProgressLine('ryt-progress 1000.0 3000.5 3 12'),
+      Option.some(progress(33, 3, 12))
+    );
   });
 
   it('has no percent when the size is unknown or zero', () => {
-    expect(parseProgressLine('ryt-progress 100 NA 1 2')?.percent).toBeNull();
-    expect(parseProgressLine('ryt-progress 100 0 NA NA')?.percent).toBeNull();
+    assert.deepStrictEqual(
+      parseProgressLine('ryt-progress 100 NA 1 2'),
+      Option.some(progress(null, 1, 2))
+    );
+    assert.deepStrictEqual(
+      parseProgressLine('ryt-progress 100 0 NA NA'),
+      Option.some(progress(null, null, null))
+    );
   });
 
   it('clamps above 100', () => {
-    expect(parseProgressLine('ryt-progress 2000 1000 NA NA')?.percent).toBe(100);
+    assert.deepStrictEqual(
+      parseProgressLine('ryt-progress 2000 1000 NA NA'),
+      Option.some(progress(100, null, null))
+    );
   });
 });
 
 describe('formatProgress', () => {
   it.each([
-    [{ percent: 45, item: 3, itemCount: 12 }, 'Item 3 of 12 · 45%'],
-    [{ percent: 45, item: 3, itemCount: null }, 'Item 3 · 45%'],
-    [{ percent: 45, item: null, itemCount: null }, '45%'],
-    [{ percent: null, item: 2, itemCount: 5 }, 'Item 2 of 5 · downloading'],
-    [{ percent: null, item: null, itemCount: null }, 'Downloading'],
-  ])('formats %o as %s', (progress, text) => {
-    expect(formatProgress(progress)).toBe(text);
+    [progress(45, 3, 12), 'Item 3 of 12 · 45%'],
+    [progress(45, 3, null), 'Item 3 · 45%'],
+    [progress(45, null, null), '45%'],
+    [progress(null, 2, 5), 'Item 2 of 5 · downloading'],
+    [progress(null, null, null), 'Downloading'],
+  ])('formats %o as %s', (value, text) => {
+    assert.strictEqual(formatProgress(value), text);
   });
 });
 
 describe('parseSavedLine', () => {
   it('reads the path of a saved file, spaces and all', () => {
-    expect(parseSavedLine('ryt-saved /d/single-videos/Big Buck Bunny.mp3')).toBe(
-      '/d/single-videos/Big Buck Bunny.mp3'
+    assert.deepStrictEqual(
+      parseSavedLine('ryt-saved /d/single-videos/Big Buck Bunny.mp3'),
+      Option.some('/d/single-videos/Big Buck Bunny.mp3')
     );
   });
 
   it('ignores other lines', () => {
-    expect(parseSavedLine('ryt-progress 1 2 NA NA')).toBeNull();
+    assert.deepStrictEqual(parseSavedLine('ryt-progress 1 2 NA NA'), Option.none());
   });
 });

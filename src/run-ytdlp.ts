@@ -1,75 +1,91 @@
-import { spawn } from 'node:child_process';
 import type { EventEmitter } from 'node:events';
-import { createInterface } from 'node:readline';
+import { Context, Effect, Layer, Schema, Stream } from 'effect';
+import { CliError } from 'effect/cli';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 
 const STDERR_TAIL_LINES = 10;
-const COMMAND_NOT_FOUND = 127;
 
 export const EXIT_CANCELLED = 130;
 
-export type RunResult = { exitCode: number; stderrTail: string[]; aborted: boolean };
+export type RunResult = {
+  readonly exitCode: number;
+  readonly stderrTail: ReadonlyArray<string>;
+};
 
-export function runYtDlp(
-  command: readonly string[],
-  onStdoutLine: (line: string) => void,
-  signal: AbortSignal
-): Promise<RunResult> {
-  const [program, ...args] = command;
-  if (program === undefined) {
-    return Promise.resolve({
-      exitCode: COMMAND_NOT_FOUND,
-      stderrTail: ['No command given'],
-      aborted: false,
-    });
+export class RunFailed extends Schema.TaggedError<RunFailed>()('RunFailed', {
+  cause: Schema.Defect(),
+}) {
+  override get [CliError.userMessage]() {
+    return `Could not run yt-dlp: ${String(this.cause)}`;
   }
-
-  return new Promise((resolve) => {
-    const stderrTail: string[] = [];
-    let settled = false;
-    const finish = (result: RunResult) => {
-      if (!settled) {
-        settled = true;
-        resolve(result);
-      }
-    };
-
-    const child = spawn(program, args, { signal, stdio: ['ignore', 'pipe', 'pipe'] });
-
-    createInterface({ input: child.stdout }).on('line', onStdoutLine);
-    createInterface({ input: child.stderr }).on('line', (line) => {
-      if (line.trim() !== '') {
-        stderrTail.push(line);
-        if (stderrTail.length > STDERR_TAIL_LINES) {
-          stderrTail.shift();
-        }
-      }
-    });
-
-    child.on('error', (error) => {
-      if (!signal.aborted) {
-        finish({ exitCode: COMMAND_NOT_FOUND, stderrTail: [error.message], aborted: false });
-      }
-    });
-    child.on('close', (code) => {
-      finish({ exitCode: code ?? 1, stderrTail, aborted: signal.aborted });
-    });
-  });
 }
 
-/**
- * clack's spinner reads Ctrl+C as a keypress and calls process.exit(0) itself,
- * so the spinner's onCancel never runs. Stop yt-dlp on the way out instead.
- */
-export function abortOnExit(
-  controller: AbortController,
-  events: Pick<EventEmitter, 'on' | 'off'> = process
-): () => void {
+type ExitEvents = Pick<EventEmitter, 'on' | 'off'>;
+
+export const stopOnExit = (stop: Effect.Effect<void>, events: ExitEvents = process) => {
   const onExit = () => {
-    controller.abort();
+    Effect.runSync(stop);
     process.exitCode = EXIT_CANCELLED;
   };
-  events.on('exit', onExit);
-  return () => {
-    events.off('exit', onExit);
-  };
+  return Effect.acquireRelease(
+    Effect.sync(() => {
+      events.on('exit', onExit);
+    }),
+    () =>
+      Effect.sync(() => {
+        events.off('exit', onExit);
+      })
+  );
+};
+
+const killGroup = (pid: number) =>
+  Effect.try(() => process.kill(-pid, 'SIGTERM')).pipe(Effect.ignore);
+
+const textLines = <E>(stream: Stream.Stream<Uint8Array, E>) =>
+  stream.pipe(Stream.decodeText(), Stream.splitLines);
+
+export const runLines = Effect.fn('runLines')(
+  function* (command: ChildProcess.Command, onLine: (line: string) => Effect.Effect<void>) {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const handle = yield* spawner.spawn(command);
+    yield* stopOnExit(killGroup(handle.pid));
+    const [, stderrTail] = yield* Effect.all(
+      [
+        textLines(handle.stdout).pipe(Stream.runForEach(onLine)),
+        textLines(handle.stderr).pipe(
+          Stream.filter((line) => line.trim() !== ''),
+          Stream.takeRight(STDERR_TAIL_LINES),
+          Stream.runCollect
+        ),
+      ],
+      { concurrency: 'unbounded' }
+    );
+    const exitCode = yield* handle.exitCode;
+    return { exitCode, stderrTail } satisfies RunResult;
+  },
+  Effect.scoped,
+  Effect.mapError((cause) => new RunFailed({ cause }))
+);
+
+export class YtDlp extends Context.Service<
+  YtDlp,
+  {
+    run(
+      args: ReadonlyArray<string>,
+      onLine: (line: string) => Effect.Effect<void>
+    ): Effect.Effect<RunResult, RunFailed>;
+  }
+>()('ryt/YtDlp') {
+  static readonly layer = Layer.effect(
+    YtDlp,
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      return YtDlp.of({
+        run: (args, onLine) =>
+          runLines(ChildProcess.make('yt-dlp', args, { stdin: 'ignore' }), onLine).pipe(
+            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner)
+          ),
+      });
+    })
+  );
 }

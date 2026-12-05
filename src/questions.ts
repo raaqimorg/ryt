@@ -1,4 +1,4 @@
-import { confirm, isCancel, select, text } from '@clack/prompts';
+import { Effect, Option } from 'effect';
 import type { Flags } from './flags.ts';
 import {
   DEFAULT_QUALITY,
@@ -9,6 +9,7 @@ import {
   type Media,
   type Quality,
 } from './request.ts';
+import { Ui } from './ui.ts';
 
 function qualityLabel(quality: Quality): string {
   switch (quality) {
@@ -29,67 +30,57 @@ function qualityLabel(quality: Quality): string {
   }
 }
 
-async function askMedia(flags: Flags): Promise<Media | null> {
+const askMedia = Effect.fn('askMedia')(function* (flags: Flags) {
   if (flags.audio) {
-    return { kind: 'audio' };
+    return { _tag: 'Audio' } satisfies Media;
   }
-  if (flags.quality !== undefined) {
-    return { kind: 'video', quality: flags.quality };
+  if (Option.isSome(flags.quality)) {
+    return { _tag: 'Video', quality: flags.quality.value } satisfies Media;
   }
-  const kind = await select({
+  const ui = yield* Ui;
+  const kind = yield* ui.select({
     message: 'Video or audio?',
     options: [
-      { value: 'video' as const, label: 'Video with audio' },
-      { value: 'audio' as const, label: 'Audio only' },
+      { value: 'Video' as const, label: 'Video with audio' },
+      { value: 'Audio' as const, label: 'Audio only' },
     ],
   });
-  if (isCancel(kind)) {
-    return null;
+  if (kind === 'Audio') {
+    return { _tag: 'Audio' } satisfies Media;
   }
-  if (kind === 'audio') {
-    return { kind: 'audio' };
-  }
-  const quality = await select({
+  const quality = yield* ui.select({
     message: 'Quality?',
     options: QUALITIES.map((value) => ({ value, label: qualityLabel(value) })),
     initialValue: DEFAULT_QUALITY,
   });
-  return isCancel(quality) ? null : { kind: 'video', quality };
-}
+  return { _tag: 'Video', quality } satisfies Media;
+});
 
-export async function askRequest(flags: Flags, home: string): Promise<DownloadRequest | null> {
-  const url = await text({
+export const askRequest = Effect.fn('askRequest')(function* (flags: Flags, home: string) {
+  const ui = yield* Ui;
+  const url = yield* ui.text({
     message: 'Paste the URL',
     placeholder: 'https://…',
     validate: (value) => (isHttpUrl((value ?? '').trim()) ? undefined : 'That isn’t a web address'),
   });
-  if (isCancel(url)) {
-    return null;
-  }
-
-  let { playlist } = flags;
-  if (!playlist) {
-    const answer = await select({
+  const playlist =
+    flags.playlist ||
+    (yield* ui.select({
       message: 'What do you want to download?',
       options: [
         { value: false, label: 'One video' },
         { value: true, label: 'The whole playlist' },
       ],
-    });
-    if (isCancel(answer)) {
-      return null;
-    }
-    playlist = answer;
-  }
+    }));
+  const media: Media = yield* askMedia(flags);
+  return {
+    url: url.trim(),
+    playlist,
+    media,
+    baseDir: Option.getOrElse(flags.out, () => defaultBaseDir(home)),
+  } satisfies DownloadRequest;
+});
 
-  const media = await askMedia(flags);
-  if (media === null) {
-    return null;
-  }
-  return { url: url.trim(), playlist, media, baseDir: flags.baseDir ?? defaultBaseDir(home) };
-}
-
-export async function askAnother(): Promise<boolean> {
-  const answer = await confirm({ message: 'Download something else?', initialValue: true });
-  return !isCancel(answer) && answer;
-}
+export const askAnother = Ui.use((ui) =>
+  ui.confirm({ message: 'Download something else?', initialValue: true })
+).pipe(Effect.orElseSucceed(() => false));

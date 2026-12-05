@@ -1,53 +1,54 @@
+import { Option, Schema } from 'effect';
+
 export const PROGRESS_TEMPLATE =
   'download:ryt-progress %(progress.downloaded_bytes)s %(progress.total_bytes,progress.total_bytes_estimate)s %(info.playlist_index)s %(info.n_entries)s';
 
 const PREFIX = 'ryt-progress ';
 
 export type Progress = {
-  percent: number | null;
-  item: number | null;
-  itemCount: number | null;
+  readonly percent: Option.Option<number>;
+  readonly item: Option.Option<number>;
+  readonly itemCount: Option.Option<number>;
 };
 
-function toNumber(field: string | undefined): number | null {
-  if (field === undefined) {
-    return null;
-  }
-  const value = Number(field);
-  return field === '' || !Number.isFinite(value) ? null : value;
-}
+const toNumber = Schema.decodeUnknownOption(Schema.FiniteFromString);
 
-export function parseProgressLine(line: string): Progress | null {
+export function parseProgressLine(line: string): Option.Option<Progress> {
   if (!line.startsWith(PREFIX)) {
-    return null;
+    return Option.none();
   }
   const fields = line.slice(PREFIX.length).trim().split(/\s+/u);
   const downloaded = toNumber(fields[0]);
-  const total = toNumber(fields[1]);
-  const hasSize = downloaded !== null && total !== null && total > 0;
-  return {
-    percent: hasSize ? Math.min(100, Math.max(0, Math.floor((downloaded / total) * 100))) : null,
+  const total = toNumber(fields[1]).pipe(Option.filter((size) => size > 0));
+  return Option.some({
+    percent: Option.zipWith(downloaded, total, (done, size) =>
+      Math.min(100, Math.max(0, Math.floor((done / size) * 100)))
+    ),
     item: toNumber(fields[2]),
     itemCount: toNumber(fields[3]),
-  };
+  });
 }
 
 export function formatProgress(progress: Progress): string {
-  const percent = progress.percent === null ? null : `${String(progress.percent)}%`;
-  if (progress.item === null) {
-    return percent ?? 'Downloading';
-  }
-  const position =
-    progress.itemCount === null
-      ? `Item ${String(progress.item)}`
-      : `Item ${String(progress.item)} of ${String(progress.itemCount)}`;
-  return `${position} · ${percent ?? 'downloading'}`;
+  const percent = Option.map(progress.percent, (value) => `${String(value)}%`);
+  return Option.match(progress.item, {
+    onNone: () => Option.getOrElse(percent, () => 'Downloading'),
+    onSome: (item) => {
+      const position = Option.match(progress.itemCount, {
+        onNone: () => `Item ${String(item)}`,
+        onSome: (count) => `Item ${String(item)} of ${String(count)}`,
+      });
+      return `${position} · ${Option.getOrElse(percent, () => 'downloading')}`;
+    },
+  });
 }
 
 const SAVED_PREFIX = 'ryt-saved ';
 
 export const SAVED_TEMPLATE = `after_move:${SAVED_PREFIX}%(filepath)s`;
 
-export function parseSavedLine(line: string): string | null {
-  return line.startsWith(SAVED_PREFIX) ? line.slice(SAVED_PREFIX.length) : null;
+export function parseSavedLine(line: string): Option.Option<string> {
+  return line.startsWith(SAVED_PREFIX)
+    ? Option.some(line.slice(SAVED_PREFIX.length))
+    : Option.none();
 }

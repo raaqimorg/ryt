@@ -1,17 +1,36 @@
-import { expect, it } from 'vitest';
-import { findMissingTools, missingToolsMessage } from './tools.ts';
+import { assert, it } from '@effect/vitest';
+import { Effect } from 'effect';
+import { CliError } from 'effect/cli';
+import { MissingTools, missingToolsMessage, requireTools } from './tools.ts';
 
-it('lists missing tools in order', () => {
-  expect(findMissingTools((name) => name === 'yt-dlp')).toEqual(['ffmpeg']);
-  expect(findMissingTools(() => false)).toEqual(['yt-dlp', 'ffmpeg']);
-  expect(findMissingTools(() => true)).toEqual([]);
-});
+it.effect('fails with the missing tools in order', () =>
+  Effect.gen(function* () {
+    assert.deepStrictEqual(
+      yield* Effect.flip(requireTools((name) => name === 'yt-dlp')),
+      new MissingTools({ tools: ['ffmpeg'] })
+    );
+    assert.deepStrictEqual((yield* Effect.flip(requireTools(() => false))).tools, [
+      'yt-dlp',
+      'ffmpeg',
+    ]);
+    yield* requireTools(() => true);
+  })
+);
 
 it('names what to install', () => {
-  expect(missingToolsMessage(['ffmpeg'])).toBe(
+  assert.strictEqual(
+    missingToolsMessage(['ffmpeg']),
     'ryt needs ffmpeg. Install it with: brew install ffmpeg'
   );
-  expect(missingToolsMessage(['yt-dlp', 'ffmpeg'])).toBe(
+  assert.strictEqual(
+    missingToolsMessage(['yt-dlp', 'ffmpeg']),
     'ryt needs yt-dlp and ffmpeg. Install them with: brew install yt-dlp ffmpeg'
+  );
+});
+
+it('shows the install hint as the user message', () => {
+  assert.strictEqual(
+    CliError.getUserMessage(new MissingTools({ tools: ['ffmpeg'] })),
+    'ryt needs ffmpeg. Install it with: brew install ffmpeg'
   );
 });

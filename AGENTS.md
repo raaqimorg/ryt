@@ -1,11 +1,11 @@
 # ryt Agent Guidelines
 
-ryt is a command-line tool that asks a few questions (or reads flags) and runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) to download video or audio. It is Bun and TypeScript, built into one binary with `bun build --compile`.
+ryt is a command-line tool that asks a few questions (or reads flags) and runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) to download video or audio. It is Bun, TypeScript, and [Effect](https://effect.website), built into one binary with `bun build --compile`.
 
 ## Layout
 
-- `src/main.ts`: the entry. It reads the flags, checks for yt-dlp and ffmpeg, then asks or downloads.
-- `src/`: one topic per file, each with a test beside it (`flags.ts` and `flags.test.ts`). `questions.ts` and `main.ts` talk to the terminal and have no test. Keep that logic thin and move what can be tested into the other files.
+- `src/main.ts`: the entry. It runs the `effect/cli` command from `flags.ts` with `BunRuntime.runMain`, checks for yt-dlp and ffmpeg, then asks or downloads.
+- `src/`: one topic per file, each with a test beside it (`flags.ts` and `flags.test.ts`). `ui.ts`, `questions.ts`, and `main.ts` talk to the terminal and have no test. Keep that logic thin and move what can be tested into the other files.
 - `scripts/check/`: the git guards for the commit email and forbidden terms, with Bun tests beside them.
 - `.githooks/`: the hooks `bun install` turns on.
 
@@ -29,7 +29,9 @@ bun run install-local # build and copy the binary to ~/.local/bin/ryt
 
 ## Keep it boring
 
-- Write what an experienced Bun and TypeScript developer expects. Use `node:` modules and `@clack/prompts`, and add a dependency only when they cannot do the job.
+- Write what an experienced Bun, TypeScript, and Effect developer expects. Follow the conventions in `node_modules/effect/AGENTS.md`: `Effect.gen` and `Effect.fn`, services with `Context.Service` and a static `layer`, errors with `Schema.TaggedError`, data with `Schema`, `Option` and `Result` instead of `null`, and tests with `@effect/vitest`.
+- Use `effect/cli` for flags, `effect/process` to run yt-dlp, and `@clack/prompts` behind the `Ui` service for questions and the spinner. Add a dependency only when Effect, `node:` modules, and clack cannot do the job.
+- Exit codes come from `Runtime.errorExitCode` on the error: 1 for a failure or a usage error, 130 for a cancel.
 - Unusual code is a warning sign. Before you build it, say it is unusual and why, show the normal way, and wait for the user's decision.
 
 ## Agent workflow

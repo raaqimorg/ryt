@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { PROGRESS_TEMPLATE, SAVED_TEMPLATE } from './progress.ts';
-import type { DownloadRequest, Media } from './request.ts';
+import { Media, type DownloadRequest } from './request.ts';
 
 const SINGLE_TEMPLATE = '%(title)s.%(ext)s';
 const PLAYLIST_TEMPLATE = '%(playlist_title)s/%(playlist_index)03d - %(title)s.%(ext)s';
@@ -9,18 +9,18 @@ export function outputFolder(request: DownloadRequest): string {
   return join(request.baseDir, request.playlist ? 'playlists' : 'single-videos');
 }
 
-function mediaArgs(media: Media): string[] {
-  if (media.kind === 'audio') {
-    return ['-x', '--audio-quality', '0'];
-  }
-  if (media.quality === 'best') {
-    return ['-f', 'bv*+ba/b'];
-  }
-  const cap = `[height<=${String(media.quality)}]`;
-  return ['-f', `bv*${cap}+ba/b${cap}`];
-}
+const mediaArgs = Media.match({
+  Audio: () => ['-x', '--audio-quality', '0'],
+  Video: ({ quality }) => {
+    if (quality === 'best') {
+      return ['-f', 'bv*+ba/b'];
+    }
+    const cap = `[height<=${String(quality)}]`;
+    return ['-f', `bv*${cap}+ba/b${cap}`];
+  },
+});
 
-export function buildYtDlpArgs(request: DownloadRequest): string[] {
+export function buildYtDlpArgs(request: DownloadRequest): ReadonlyArray<string> {
   const template = request.playlist ? PLAYLIST_TEMPLATE : SINGLE_TEMPLATE;
   return [
     '--quiet',

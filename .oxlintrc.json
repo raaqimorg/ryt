@@ -29,6 +29,13 @@
       }
     ],
     "no-var": "error",
+    "no-redeclare": "off",
+    "no-underscore-dangle": [
+      "error",
+      {
+        "allow": ["_tag"]
+      }
+    ],
     "prefer-const": "error",
     "prefer-template": "error",
     "no-implicit-coercion": "error",
