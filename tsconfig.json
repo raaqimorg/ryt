@@ -23,5 +23,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "vitest.config.ts", "package.json"]
+  "include": ["src", "scripts", "vitest.config.ts", "package.json"]
 }

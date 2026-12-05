@@ -5,6 +5,7 @@
   "description": "Download video or audio with yt-dlp, by answering a few questions.",
   "license": "MIT",
   "author": "Raaqim (https://raaqim.org)",
+  "homepage": "https://github.com/raaqimorg/ryt#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/raaqimorg/ryt.git"
@@ -12,11 +13,13 @@
   "bugs": {
     "url": "https://github.com/raaqimorg/ryt/issues"
   },
+  "funding": "https://github.com/sponsors/raaqimorg",
   "type": "module",
   "bin": {
     "ryt": "dist/ryt"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "build": "bun build src/main.ts --compile --outfile dist/ryt",
     "install-local": "bun run build && mkdir -p ~/.local/bin && cp dist/ryt ~/.local/bin/ryt",
     "check": "tsc --noEmit",
@@ -24,7 +27,8 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "vitest run",
-    "ci": "bun run format:check && bun run lint && bun run check && bun run test && bun run build"
+    "ci": "bun run format:check && bun run lint && bun run check && bun run test && bun run test:scripts && bun run build",
+    "test:scripts": "bun test ./scripts/"
   },
   "packageManager": "bun@1.4.4",
   "engines": {

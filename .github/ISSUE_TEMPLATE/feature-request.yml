@@ -1,0 +1,16 @@
+name: Feature request
+description: A question ryt should ask, or a flag it should take
+labels: ['✨ enhancement']
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The download you want, and why today's questions and flags can't do it.
+    validations:
+      required: true
+  - type: textarea
+    id: ytdlp
+    attributes:
+      label: The yt-dlp command
+      description: If you know it, the yt-dlp command that does it today.

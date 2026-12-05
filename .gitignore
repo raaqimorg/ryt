@@ -1,7 +1,12 @@
 node_modules/
 dist/
 *.tsbuildinfo
+.env
+.env.*
 .DS_Store
 .idea/
-.claude/
+.claude/*
+!.claude/skills/
 .superpowers/
+docs/superpowers/
+/graft/

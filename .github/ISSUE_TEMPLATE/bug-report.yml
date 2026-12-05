@@ -1,0 +1,33 @@
+name: Bug report
+description: ryt shows or does the wrong thing
+labels: ['🐛 bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a security vulnerability, see [SECURITY.md](https://github.com/raaqimorg/ryt/blob/main/.github/SECURITY.md). If yt-dlp itself fails on a site, check that `yt-dlp -U` is current first.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what you saw instead. Paste the terminal output.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The command you ran, or the answers you gave. Use a public URL.
+      placeholder: |
+        1. Run `ryt https://youtu.be/... --audio`
+        2. See ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Versions
+      description: The output of `ryt --version`, `yt-dlp --version`, and your OS.
+      placeholder: 'ryt 0.1.0, yt-dlp 2026.11.30, macOS 26'
+    validations:
+      required: true
