@@ -36,15 +36,15 @@
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
-    "@effect/platform-bun": "4.2.0",
-    "effect": "4.2.0"
+    "@effect/platform-bun": "4.2.1",
+    "effect": "4.2.1"
   },
   "devDependencies": {
-    "@effect/vitest": "4.2.0",
+    "@effect/vitest": "4.2.1",
     "@types/bun": "^1.4.5",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
     "typescript": "6.0.3",
     "vitest": "^5.1.2"
   }
